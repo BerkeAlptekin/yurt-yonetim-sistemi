@@ -1,6 +1,10 @@
 package com.yurt.ui;
 
+import com.yurt.contract.SearchStrategy;
 import com.yurt.model.StudentListItem;
+import com.yurt.pattern.strategy.SearchStudentByNameStrategy;
+import com.yurt.pattern.strategy.SearchStudentByNoStrategy;
+import com.yurt.pattern.strategy.SearchStudentByRoomStrategy;
 import com.yurt.service.StudentService;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -11,6 +15,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
@@ -20,6 +25,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 
 import java.util.List;
 import java.util.Objects;
@@ -34,6 +40,7 @@ public class StaffStudentManagementView {
     private final ObservableList<StudentListItem> tableData = FXCollections.observableArrayList();
     private final TableView<StudentListItem> tableView = new TableView<>(tableData);
     private final Label feedbackLabel = new Label();
+    private final ComboBox<SearchStrategy<StudentListItem>> strategyCombo = new ComboBox<>();
     private final TextField searchField = new TextField();
     private final VBox root;
 
@@ -70,6 +77,26 @@ public class StaffStudentManagementView {
         HBox searchBar = new HBox(10);
         searchBar.setAlignment(Pos.CENTER_LEFT);
 
+        strategyCombo.getItems().add(null);
+        strategyCombo.getItems().addAll(
+                new SearchStudentByNameStrategy(),
+                new SearchStudentByNoStrategy(),
+                new SearchStudentByRoomStrategy()
+        );
+        strategyCombo.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(SearchStrategy<StudentListItem> strategy) {
+                return strategy == null ? "Tüm Alanlarda Ara" : strategy.getStrategyName();
+            }
+
+            @Override
+            public SearchStrategy<StudentListItem> fromString(String s) {
+                return null;
+            }
+        });
+        strategyCombo.getSelectionModel().selectFirst();
+        strategyCombo.setPrefWidth(200);
+
         searchField.setPromptText("Ad, soyad, öğrenci no veya oda no ile ara (ör. 101, Kaya, 20240001)...");
         HBox.setHgrow(searchField, Priority.ALWAYS);
         searchField.setOnAction(e -> refreshTable(searchField.getText()));
@@ -81,11 +108,12 @@ public class StaffStudentManagementView {
         Button clearBtn = new Button("Temizle");
         clearBtn.getStyleClass().add("btn-secondary");
         clearBtn.setOnAction(e -> {
+            strategyCombo.getSelectionModel().selectFirst();
             searchField.clear();
             refreshTable(null);
         });
 
-        searchBar.getChildren().addAll(searchField, searchBtn, clearBtn);
+        searchBar.getChildren().addAll(strategyCombo, searchField, searchBtn, clearBtn);
 
         hideFeedback();
         feedbackLabel.setWrapText(true);
@@ -163,9 +191,15 @@ public class StaffStudentManagementView {
 
     private void refreshTable(String keyword) {
         try {
-            List<StudentListItem> rows = (keyword == null || keyword.isBlank())
-                    ? studentService.getAllStudents()
-                    : studentService.searchStudents(keyword);
+            List<StudentListItem> rows;
+            if (keyword == null || keyword.isBlank()) {
+                rows = studentService.getAllStudents();
+            } else {
+                SearchStrategy<StudentListItem> selectedStrategy = strategyCombo.getValue();
+                rows = selectedStrategy == null
+                        ? studentService.searchStudents(keyword)
+                        : studentService.searchStudents(selectedStrategy, keyword);
+            }
             tableData.setAll(rows);
         } catch (Exception ex) {
             showError("Öğrenci listesi yüklenemedi: " + ex.getMessage());

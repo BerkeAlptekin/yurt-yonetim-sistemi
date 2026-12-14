@@ -2,7 +2,13 @@ package com.yurt;
 
 import com.yurt.config.DatabaseConnection;
 import com.yurt.config.SessionManager;
+import com.yurt.dao.PlacementDAO;
+import com.yurt.dao.RoomDAO;
+import com.yurt.dao.StudentDAO;
+import com.yurt.dao.UserDAO;
+import com.yurt.pattern.facade.PlacementFacade;
 import com.yurt.service.AuthService;
+import com.yurt.service.LeaveService;
 import com.yurt.service.StudentService;
 import com.yurt.ui.LoginView;
 import com.yurt.ui.MainShellView;
@@ -23,6 +29,8 @@ public class MainApp extends Application {
     private Stage primaryStage;
     private AuthService authService;
     private StudentService studentService;
+    private PlacementFacade placementFacade;
+    private LeaveService leaveService;
 
     @Override
     public void start(Stage stage) {
@@ -39,8 +47,15 @@ public class MainApp extends Application {
             return;
         }
 
-        this.authService = new AuthService();
-        this.studentService = new StudentService(authService);
+        UserDAO userDAO = new UserDAO();
+        StudentDAO studentDAO = new StudentDAO();
+        RoomDAO roomDAO = new RoomDAO();
+        PlacementDAO placementDAO = new PlacementDAO();
+
+        this.authService = new AuthService(userDAO);
+        this.leaveService = new LeaveService();
+        this.studentService = new StudentService(studentDAO, userDAO, authService, leaveService);
+        this.placementFacade = new PlacementFacade(roomDAO, placementDAO, studentDAO, authService);
 
         stage.setTitle("PRJ-2: Yurt Yönetim Sistemi");
         showLoginScreen();
@@ -59,7 +74,13 @@ public class MainApp extends Application {
             showLoginScreen();
             return;
         }
-        MainShellView shellView = new MainShellView(authService, studentService, this::showLoginScreen);
+        MainShellView shellView = new MainShellView(
+                authService,
+                studentService,
+                placementFacade,
+                leaveService,
+                this::showLoginScreen
+        );
         setScene(shellView.getRoot(), 1160, 740);
         primaryStage.setMinWidth(980);
         primaryStage.setMinHeight(640);

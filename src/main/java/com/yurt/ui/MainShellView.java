@@ -3,8 +3,10 @@ package com.yurt.ui;
 import com.yurt.config.SessionManager;
 import com.yurt.model.AbstractUser;
 import com.yurt.model.ScreenType;
+import com.yurt.pattern.facade.PlacementFacade;
 import com.yurt.service.AuthService;
 import com.yurt.service.AuthorizationException;
+import com.yurt.service.LeaveService;
 import com.yurt.service.StudentService;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -17,8 +19,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import com.yurt.service.LeaveService;
-import com.yurt.ui.StudentLeaveRequestView;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,20 +27,29 @@ import java.util.Objects;
 
 /**
  * Rol bazlı dinamik sol menüye sahip ana uygulama kabuğu.
- * Menü seçenekleri aktif kullanıcının getAllowedScreens() listesinden üretilir.
+ * 1., 2. ve 3. Kişi ekranlarını aktif kullanıcının getAllowedScreens() listesine göre bağlar.
  */
 public class MainShellView {
 
     private final AuthService authService;
     private final StudentService studentService;
+    private final PlacementFacade placementFacade;
+    private final LeaveService leaveService;
     private final Runnable onLogout;
     private final BorderPane root;
     private final Map<ScreenType, Button> navButtons = new LinkedHashMap<>();
-    private final LeaveService leaveService = new LeaveService();
 
-    public MainShellView(AuthService authService, StudentService studentService, Runnable onLogout) {
+    public MainShellView(
+            AuthService authService,
+            StudentService studentService,
+            PlacementFacade placementFacade,
+            LeaveService leaveService,
+            Runnable onLogout
+    ) {
         this.authService = Objects.requireNonNull(authService, "authService null olamaz.");
         this.studentService = Objects.requireNonNull(studentService, "studentService null olamaz.");
+        this.placementFacade = Objects.requireNonNull(placementFacade, "placementFacade null olamaz.");
+        this.leaveService = Objects.requireNonNull(leaveService, "leaveService null olamaz.");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout null olamaz.");
         this.root = buildView();
     }
@@ -141,25 +150,13 @@ public class MainShellView {
         return switch (screen) {
             case OGRENCI_PROFIL -> new StudentProfileView(studentService, authService).getRoot();
             case PERSONEL_OGRENCI_YONETIMI -> new StaffStudentManagementView(studentService).getRoot();
-            case OGRENCI_ODA_ARKADASLARIM, PERSONEL_ODA_YONETIMI, PERSONEL_YERLESTIRME ->
-                    new ModulePlaceholderView(
-                            screen,
-                            "2. Kişi",
-                            "feat/rooms-placement",
-                            "AbstractRoom (StandartOda, OzelOda), Strategy (SearchStrategy), Facade (PlacementFacade)"
-                    ).getRoot();
-            case OGRENCI_IZIN_OLUSTUR ->
-                    new StudentLeaveRequestView(leaveService).getRoot();
-
-            case OGRENCI_IZIN_GECMISI ->
-                    new StudentLeaveHistoryView(leaveService).getRoot();
-
-            case PERSONEL_IZIN_ONAY ->
-                    new StaffLeaveApprovalView(leaveService).getRoot();
-
-            case PERSONEL_IZIN_RAPOR ->
-                    new StaffLeaveReportView(leaveService).getRoot();
-
+            case OGRENCI_ODA_ARKADASLARIM -> new StudentRoomView(placementFacade).getRoot();
+            case PERSONEL_ODA_YONETIMI -> new StaffRoomManagementView(placementFacade).getRoot();
+            case PERSONEL_YERLESTIRME -> new StaffPlacementView(placementFacade, studentService).getRoot();
+            case OGRENCI_IZIN_OLUSTUR -> new StudentLeaveRequestView(leaveService).getRoot();
+            case OGRENCI_IZIN_GECMISI -> new StudentLeaveHistoryView(leaveService).getRoot();
+            case PERSONEL_IZIN_ONAY -> new StaffLeaveApprovalView(leaveService).getRoot();
+            case PERSONEL_IZIN_RAPOR -> new StaffLeaveReportView(leaveService).getRoot();
         };
     }
 }
