@@ -17,6 +17,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import com.yurt.service.LeaveService;
+import com.yurt.ui.StudentLeaveRequestView;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,6 +36,7 @@ public class MainShellView {
     private final Runnable onLogout;
     private final BorderPane root;
     private final Map<ScreenType, Button> navButtons = new LinkedHashMap<>();
+    private final LeaveService leaveService = new LeaveService();
 
     public MainShellView(AuthService authService, StudentService studentService, Runnable onLogout) {
         this.authService = Objects.requireNonNull(authService, "authService null olamaz.");
@@ -145,13 +148,18 @@ public class MainShellView {
                             "feat/rooms-placement",
                             "AbstractRoom (StandartOda, OzelOda), Strategy (SearchStrategy), Facade (PlacementFacade)"
                     ).getRoot();
-            case OGRENCI_IZIN_OLUSTUR, OGRENCI_IZIN_GECMISI, PERSONEL_IZIN_ONAY, PERSONEL_IZIN_RAPOR ->
-                    new ModulePlaceholderView(
-                            screen,
-                            "3. Kişi",
-                            "feat/leaves-observer",
-                            "State (LeaveRequestState), Observer (LeaveObserver / NotificationManager)"
-                    ).getRoot();
+            case OGRENCI_IZIN_OLUSTUR ->
+                    new StudentLeaveRequestView(leaveService).getRoot();
+
+            case OGRENCI_IZIN_GECMISI ->
+                    new StudentLeaveHistoryView(leaveService).getRoot();
+
+            case PERSONEL_IZIN_ONAY ->
+                    new StaffLeaveApprovalView(leaveService).getRoot();
+
+            case PERSONEL_IZIN_RAPOR ->
+                    new StaffLeaveReportView(leaveService).getRoot();
+
         };
     }
 }

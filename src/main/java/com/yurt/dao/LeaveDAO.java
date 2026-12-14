@@ -17,6 +17,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import com.yurt.contract.LeaveHistoryRecord;
 
 public class LeaveDAO {
 
@@ -358,6 +359,129 @@ public class LeaveDAO {
         }
 
         return requests;
+    }
+
+    public List<LeaveHistoryRecord> getLeaveHistoryRecordsByStudentId(
+            int studentId
+    ) {
+        List<LeaveHistoryRecord> history = new ArrayList<>();
+
+        String sql = """
+            SELECT id, student_id, start_date, end_date,
+                   reason, status, staff_note, created_at
+            FROM leave_requests
+            WHERE student_id = ?
+            ORDER BY created_at DESC
+            """;
+
+        try {
+            Connection connection = database.getConnection();
+
+            try (PreparedStatement statement =
+                         connection.prepareStatement(sql)) {
+
+                statement.setInt(1, studentId);
+
+                try (ResultSet result = statement.executeQuery()) {
+                    while (result.next()) {
+                        history.add(new LeaveHistoryRecord(
+                                result.getInt("id"),
+                                result.getInt("student_id"),
+                                result.getString("start_date"),
+                                result.getString("end_date"),
+                                result.getString("reason"),
+                                result.getString("status"),
+                                result.getString("staff_note"),
+                                result.getString("created_at")
+                        ));
+                    }
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException(
+                    "Failed to retrieve leave history.", e
+            );
+        }
+
+        return history;
+    }
+
+
+    public List<com.yurt.model.NotificationRecord> getNotificationsByUserId(
+            int userId
+    ) {
+
+        List<com.yurt.model.NotificationRecord> notifications =
+                new ArrayList<>();
+
+        String sql = """
+                SELECT id, leave_request_id, title, message,
+                       is_read, created_at
+                FROM notifications
+                WHERE user_id = ?
+                ORDER BY created_at DESC
+                """;
+
+        try {
+            Connection connection = database.getConnection();
+
+            try (PreparedStatement statement =
+                         connection.prepareStatement(sql)) {
+
+                statement.setInt(1, userId);
+
+                try (ResultSet rs = statement.executeQuery()) {
+
+                    while (rs.next()) {
+                        notifications.add(
+                                new com.yurt.model.NotificationRecord(
+                                        rs.getInt("id"),
+                                        rs.getInt("leave_request_id"),
+                                        rs.getString("title"),
+                                        rs.getString("message"),
+                                        rs.getInt("is_read") == 1,
+                                        rs.getString("created_at")
+                                )
+                        );
+                    }
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Failed to retrieve notifications.", e
+            );
+        }
+
+        return notifications;
+    }
+
+    public boolean markNotificationAsRead(int notificationId, int userId) {
+
+        String sql = """
+                UPDATE notifications
+                SET is_read = 1
+                WHERE id = ? AND user_id = ?
+                """;
+
+        try {
+            Connection connection = database.getConnection();
+
+            try (PreparedStatement statement =
+                         connection.prepareStatement(sql)) {
+
+                statement.setInt(1, notificationId);
+                statement.setInt(2, userId);
+
+                return statement.executeUpdate() > 0;
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Failed to update notification.", e
+            );
+        }
     }
 
 
